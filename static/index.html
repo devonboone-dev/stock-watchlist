@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Stock Watchlist</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg:       #f5f2eb;
+      --surface:  #fffef9;
+      --border:   #d4cfc4;
+      --ink:      #1a1814;
+      --muted:    #8a8578;
+      --accent:   #1a1814;
+      --green:    #1a6b3a;
+      --red:      #b82020;
+      --green-bg: #edf7f1;
+      --red-bg:   #fdf0f0;
+      --radius:   4px;
+      --shadow:   2px 2px 0px #1a1814;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'IBM Plex Mono', monospace;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+    }
+
+    /* grain overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── HEADER ── */
+    header {
+      border-bottom: 2px solid var(--ink);
+      padding: 0 40px;
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      background: var(--surface);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      padding: 16px 0;
+      border-right: 2px solid var(--ink);
+      padding-right: 24px;
+    }
+    header h1 {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 2rem;
+      letter-spacing: 2px;
+      color: var(--ink);
+      line-height: 1;
+    }
+    .market-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.65rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.3; }
+    }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 0;
+    }
+    .header-time {
+      font-size: 0.7rem;
+      color: var(--muted);
+      padding: 0 24px;
+      border-left: 2px solid var(--ink);
+      height: 100%;
+      display: flex;
+      align-items: center;
+    }
+
+    /* ── LAYOUT ── */
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 40px 24px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ── TICKER TAPE ── */
+    .ticker-wrap {
+      background: var(--ink);
+      color: #f5f2eb;
+      overflow: hidden;
+      padding: 8px 0;
+      border-bottom: 2px solid var(--ink);
+      font-size: 0.7rem;
+      letter-spacing: 0.5px;
+    }
+    .ticker-inner {
+      display: flex;
+      gap: 48px;
+      animation: ticker 30s linear infinite;
+      white-space: nowrap;
+    }
+    @keyframes ticker {
+      from { transform: translateX(0); }
+      to   { transform: translateX(-50%); }
+    }
+    .ticker-item { display: flex; gap: 8px; }
+    .ticker-item .up   { color: #6edb9e; }
+    .ticker-item .down { color: #f08080; }
+
+    /* ── SEARCH BAR ── */
+    .search-section {
+      margin-bottom: 32px;
+    }
+    .search-label {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .search-row {
+      display: flex;
+      gap: 0;
+      position: relative;
+    }
+    .search-row input {
+      flex: 1;
+      background: var(--surface);
+      border: 2px solid var(--ink);
+      border-right: none;
+      color: var(--ink);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.9rem;
+      padding: 12px 16px;
+      outline: none;
+      text-transform: uppercase;
+    }
+    .search-row input::placeholder { color: var(--muted); text-transform: none; }
+    .search-row button {
+      background: var(--ink);
+      border: 2px solid var(--ink);
+      color: var(--bg);
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1rem;
+      letter-spacing: 2px;
+      padding: 12px 28px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .search-row button:hover { background: #333; }
+    .search-results {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 80px;
+      background: var(--surface);
+      border: 2px solid var(--ink);
+      border-top: none;
+      z-index: 50;
+      display: none;
+    }
+    .search-results.open { display: block; }
+    .search-result-item {
+      padding: 10px 16px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.8rem;
+      transition: background 0.1s;
+    }
+    .search-result-item:last-child { border-bottom: none; }
+    .search-result-item:hover { background: var(--bg); }
+    .search-result-item .sym {
+      font-weight: 500;
+      font-size: 0.85rem;
+    }
+    .search-result-item .name {
+      color: var(--muted);
+      font-size: 0.7rem;
+      max-width: 60%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* ── MAIN GRID ── */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 32px;
+      align-items: start;
+    }
+
+    /* ── WATCHLIST ── */
+    .section-label {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--muted);
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .section-label span { color: var(--ink); }
+
+    .stock-card {
+      background: var(--surface);
+      border: 2px solid var(--ink);
+      margin-bottom: 12px;
+      padding: 20px 24px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      align-items: center;
+      box-shadow: var(--shadow);
+      transition: transform 0.1s;
+      animation: slideIn 0.3s ease;
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .stock-card:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0px var(--ink); }
+    .stock-left { display: flex; flex-direction: column; gap: 6px; }
+    .stock-symbol {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.6rem;
+      letter-spacing: 2px;
+      line-height: 1;
+    }
+    .stock-name {
+      font-size: 0.68rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .stock-meta {
+      display: flex;
+      gap: 16px;
+      font-size: 0.65rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .stock-meta span b { color: var(--ink); }
+    .stock-right { text-align: right; }
+    .stock-price {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 2rem;
+      letter-spacing: 1px;
+      line-height: 1;
+    }
+    .stock-change {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      padding: 3px 8px;
+      border-radius: 2px;
+      margin-top: 6px;
+    }
+    .stock-change.up   { background: var(--green-bg); color: var(--green); }
+    .stock-change.down { background: var(--red-bg);   color: var(--red); }
+    .stock-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+      justify-content: flex-end;
+    }
+    .btn-small {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.62rem;
+      padding: 4px 10px;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .btn-small:hover           { border-color: var(--ink); color: var(--ink); }
+    .btn-small.remove:hover    { border-color: var(--red); color: var(--red); }
+    .no-stocks {
+      background: var(--surface);
+      border: 2px dashed var(--border);
+      padding: 48px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+    .no-stocks p:first-child {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.4rem;
+      letter-spacing: 2px;
+      color: var(--ink);
+      margin-bottom: 8px;
+    }
+
+    /* ── SIDEBAR ── */
+    .sidebar { display: flex; flex-direction: column; gap: 24px; }
+
+    .panel {
+      background: var(--surface);
+      border: 2px solid var(--ink);
+      box-shadow: var(--shadow);
+    }
+    .panel-header {
+      background: var(--ink);
+      color: var(--bg);
+      padding: 10px 16px;
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 0.95rem;
+      letter-spacing: 2px;
+    }
+    .panel-body { padding: 16px; }
+
+    /* summary panel */
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.75rem;
+    }
+    .summary-row:last-child { border-bottom: none; }
+    .summary-row .label { color: var(--muted); }
+    .summary-row .val   { font-weight: 500; }
+    .summary-row .val.up   { color: var(--green); }
+    .summary-row .val.down { color: var(--red); }
+
+    /* alerts panel */
+    .alert-form { display: flex; flex-direction: column; gap: 8px; }
+    .alert-form select,
+    .alert-form input {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.75rem;
+      padding: 8px 10px;
+      outline: none;
+      width: 100%;
+      -webkit-appearance: none;
+    }
+    .alert-form select:focus,
+    .alert-form input:focus { border-color: var(--ink); }
+    .alert-form button {
+      background: var(--ink);
+      border: none;
+      color: var(--bg);
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 0.9rem;
+      letter-spacing: 2px;
+      padding: 10px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .alert-form button:hover { background: #333; }
+    .alert-list { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+    .alert-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.7rem;
+      padding: 6px 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+    .alert-item .alert-info { color: var(--muted); }
+    .alert-item .alert-info b { color: var(--ink); }
+    .alert-item button {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 0.7rem;
+      padding: 2px 6px;
+    }
+    .alert-item button:hover { color: var(--red); }
+    .alert-triggered {
+      background: #fff8e1;
+      border-color: #f0b429;
+      padding: 8px 12px;
+      font-size: 0.72rem;
+      margin-bottom: 6px;
+    }
+
+    /* ── TOAST ── */
+    .toast {
+      position: fixed;
+      bottom: 28px;
+      right: 28px;
+      background: var(--ink);
+      color: var(--bg);
+      border: 2px solid var(--ink);
+      padding: 12px 20px;
+      font-size: 0.75rem;
+      z-index: 300;
+      transform: translateY(20px);
+      opacity: 0;
+      transition: all 0.3s;
+      pointer-events: none;
+      box-shadow: var(--shadow);
+      letter-spacing: 0.5px;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .toast.error { background: var(--red); border-color: var(--red); }
+
+    @media (max-width: 768px) {
+      .main-grid { grid-template-columns: 1fr; }
+      header { padding: 0 16px; }
+      .container { padding: 24px 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <h1>Watchlist</h1>
+    <div class="market-status">
+      <div class="status-dot"></div>
+      <span>Live Prices</span>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="header-time" id="clock"></div>
+  </div>
+</header>
+
+<!-- TICKER TAPE -->
+<div class="ticker-wrap">
+  <div class="ticker-inner" id="ticker-inner">
+    <span class="ticker-item">Loading ticker...</span>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- SEARCH -->
+  <div class="search-section">
+    <div class="search-label">Add Stock to Watchlist</div>
+    <div class="search-row">
+      <input type="text" id="search-input" placeholder="Search by symbol or name (e.g. AAPL, Tesla)"/>
+      <button onclick="addByInput()">+ Add</button>
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+
+    <!-- WATCHLIST -->
+    <div>
+      <div class="section-label">
+        Your Watchlist
+        <span id="stock-count">0 stocks</span>
+      </div>
+      <div id="watchlist-container">
+        <div class="no-stocks">
+          <p>Your Watchlist is Empty</p>
+          <p>Search for a stock above to get started</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+
+      <!-- SUMMARY -->
+      <div class="panel">
+        <div class="panel-header">Portfolio Summary</div>
+        <div class="panel-body">
+          <div class="summary-row">
+            <span class="label">Stocks Tracked</span>
+            <span class="val" id="sum-count">0</span>
+          </div>
+          <div class="summary-row">
+            <span class="label">Gainers Today</span>
+            <span class="val up" id="sum-gainers">0</span>
+          </div>
+          <div class="summary-row">
+            <span class="label">Losers Today</span>
+            <span class="val down" id="sum-losers">0</span>
+          </div>
+          <div class="summary-row">
+            <span class="label">Best Performer</span>
+            <span class="val up" id="sum-best">—</span>
+          </div>
+          <div class="summary-row">
+            <span class="label">Worst Performer</span>
+            <span class="val down" id="sum-worst">—</span>
+          </div>
+          <div class="summary-row">
+            <span class="label">Last Updated</span>
+            <span class="val" id="sum-updated">—</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ALERTS -->
+      <div class="panel">
+        <div class="panel-header">Price Alerts</div>
+        <div class="panel-body">
+          <div id="triggered-alerts"></div>
+          <div class="alert-form">
+            <select id="alert-symbol">
+              <option value="">Select Stock</option>
+            </select>
+            <select id="alert-direction">
+              <option value="above">Alert when price goes ABOVE</option>
+              <option value="below">Alert when price goes BELOW</option>
+            </select>
+            <input type="number" id="alert-price" placeholder="Target price ($)" min="0.01" step="0.01"/>
+            <button onclick="addAlert()">Set Alert</button>
+          </div>
+          <div class="alert-list" id="alert-list"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  let watchlistData = [];
+  let searchTimeout = null;
+
+  // ── CLOCK ──────────────────────────────────────────────────────────────────
+  function updateClock() {
+    const now = new Date();
+    document.getElementById('clock').textContent = now.toLocaleTimeString('en-US', {
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+      timeZoneName: 'short'
+    });
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // ── INIT ───────────────────────────────────────────────────────────────────
+  async function init() {
+    await loadWatchlist();
+    await loadAlerts();
+    await checkAlerts();
+    setInterval(loadWatchlist, 30000); // refresh every 30s
+    setInterval(checkAlerts, 60000);   // check alerts every 60s
+  }
+
+  // ── WATCHLIST ──────────────────────────────────────────────────────────────
+  async function loadWatchlist() {
+    const data = await fetch('/api/watchlist').then(r => r.json());
+    watchlistData = data;
+    renderWatchlist(data);
+    renderSummary(data);
+    renderTicker(data);
+    updateAlertSymbols(data);
+  }
+
+  function renderWatchlist(data) {
+    const container = document.getElementById('watchlist-container');
+    document.getElementById('stock-count').textContent = `${data.length} stock${data.length !== 1 ? 's' : ''}`;
+
+    if (!data.length) {
+      container.innerHTML = `
+        <div class="no-stocks">
+          <p>Your Watchlist is Empty</p>
+          <p>Search for a stock above to get started</p>
+        </div>`;
+      return;
+    }
+
+    container.innerHTML = data.map(stock => {
+      const q = stock.quote;
+      if (!q) return `
+        <div class="stock-card">
+          <div class="stock-left">
+            <div class="stock-symbol">${stock.symbol}</div>
+            <div class="stock-name">${stock.name}</div>
+            <div class="stock-meta"><span>Price data unavailable</span></div>
+          </div>
+          <div class="stock-right">
+            <div class="stock-actions">
+              <button class="btn-small remove" onclick="removeStock('${stock.symbol}')">Remove</button>
+            </div>
+          </div>
+        </div>`;
+
+      const up = q.change >= 0;
+      const changeClass = up ? 'up' : 'down';
+      const changeSign  = up ? '▲' : '▼';
+
+      return `
+        <div class="stock-card">
+          <div class="stock-left">
+            <div class="stock-symbol">${stock.symbol}</div>
+            <div class="stock-name">${stock.name}</div>
+            <div class="stock-meta">
+              <span>H: <b>$${q.high}</b></span>
+              <span>L: <b>$${q.low}</b></span>
+              <span>O: <b>$${q.open}</b></span>
+              <span>Prev: <b>$${q.prev}</b></span>
+            </div>
+          </div>
+          <div class="stock-right">
+            <div class="stock-price">$${q.price.toFixed(2)}</div>
+            <div class="stock-change ${changeClass}">
+              ${changeSign} $${Math.abs(q.change).toFixed(2)} (${Math.abs(q.pct).toFixed(2)}%)
+            </div>
+            <div class="stock-actions">
+              <button class="btn-small remove" onclick="removeStock('${stock.symbol}')">Remove</button>
+            </div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function renderSummary(data) {
+    const stocks = data.filter(s => s.quote);
+    const gainers = stocks.filter(s => s.quote.change >= 0);
+    const losers  = stocks.filter(s => s.quote.change < 0);
+
+    let best = '—', worst = '—';
+    if (stocks.length) {
+      const sorted = [...stocks].sort((a, b) => b.quote.pct - a.quote.pct);
+      best  = `${sorted[0].symbol} (${sorted[0].quote.pct > 0 ? '+' : ''}${sorted[0].quote.pct}%)`;
+      worst = `${sorted[sorted.length-1].symbol} (${sorted[sorted.length-1].quote.pct}%)`;
+    }
+
+    document.getElementById('sum-count').textContent   = data.length;
+    document.getElementById('sum-gainers').textContent = gainers.length;
+    document.getElementById('sum-losers').textContent  = losers.length;
+    document.getElementById('sum-best').textContent    = best;
+    document.getElementById('sum-worst').textContent   = worst;
+    document.getElementById('sum-updated').textContent = new Date().toLocaleTimeString();
+  }
+
+  function renderTicker(data) {
+    const stocks = data.filter(s => s.quote);
+    if (!stocks.length) return;
+
+    const items = stocks.map(s => {
+      const up = s.quote.change >= 0;
+      return `<span class="ticker-item">
+        <b>${s.symbol}</b>
+        <span class="${up ? 'up' : 'down'}">
+          $${s.quote.price.toFixed(2)} ${up ? '▲' : '▼'} ${Math.abs(s.quote.pct).toFixed(2)}%
+        </span>
+      </span>`;
+    }).join('');
+
+    // duplicate for seamless loop
+    const inner = document.getElementById('ticker-inner');
+    inner.innerHTML = items + items;
+  }
+
+  function updateAlertSymbols(data) {
+    const sel = document.getElementById('alert-symbol');
+    const current = sel.value;
+    sel.innerHTML = '<option value="">Select Stock</option>' +
+      data.map(s => `<option value="${s.symbol}" ${s.symbol === current ? 'selected' : ''}>${s.symbol} — ${s.name}</option>`).join('');
+  }
+
+  // ── ADD / REMOVE ───────────────────────────────────────────────────────────
+  async function addByInput() {
+    const input = document.getElementById('search-input');
+    const val = input.value.trim().toUpperCase();
+    if (!val) { showToast('Please enter a stock symbol', true); return; }
+
+    closeSearchResults();
+    await addStock(val, val);
+    input.value = '';
+  }
+
+  async function addStock(symbol, name) {
+    const res = await fetch('/api/watchlist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ symbol, name })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      showToast(`${symbol} added to watchlist!`);
+      await loadWatchlist();
+    } else {
+      showToast(data.error || 'Error adding stock', true);
+    }
+  }
+
+  async function removeStock(symbol) {
+    const res = await fetch(`/api/watchlist/${symbol}`, { method: 'DELETE' });
+    if (res.ok) {
+      showToast(`${symbol} removed`);
+      await loadWatchlist();
+      await loadAlerts();
+    }
+  }
+
+  // ── SEARCH ─────────────────────────────────────────────────────────────────
+  const searchInput = document.getElementById('search-input');
+  searchInput.addEventListener('input', () => {
+    clearTimeout(searchTimeout);
+    const q = searchInput.value.trim();
+    if (q.length < 2) { closeSearchResults(); return; }
+    searchTimeout = setTimeout(() => liveSearch(q), 400);
+  });
+
+  searchInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { addByInput(); }
+    if (e.key === 'Escape') { closeSearchResults(); }
+  });
+
+  async function liveSearch(q) {
+    const results = await fetch(`/api/search?q=${encodeURIComponent(q)}`).then(r => r.json());
+    const container = document.getElementById('search-results');
+    if (!results.length) { closeSearchResults(); return; }
+
+    container.innerHTML = results.map(r => `
+      <div class="search-result-item" onclick="selectResult('${r.symbol}', '${r.name.replace(/'/g, "\\'")}')">
+        <span class="sym">${r.symbol}</span>
+        <span class="name">${r.name}</span>
+      </div>
+    `).join('');
+    container.classList.add('open');
+  }
+
+  function selectResult(symbol, name) {
+    document.getElementById('search-input').value = symbol;
+    closeSearchResults();
+    addStock(symbol, name);
+  }
+
+  function closeSearchResults() {
+    document.getElementById('search-results').classList.remove('open');
+  }
+
+  document.addEventListener('click', e => {
+    if (!e.target.closest('.search-row')) closeSearchResults();
+  });
+
+  // ── ALERTS ─────────────────────────────────────────────────────────────────
+  async function loadAlerts() {
+    const alerts = await fetch('/api/alerts').then(r => r.json());
+    const list = document.getElementById('alert-list');
+    if (!alerts.length) { list.innerHTML = '<div style="font-size:0.7rem;color:var(--muted);text-align:center;padding:8px;">No alerts set</div>'; return; }
+
+    list.innerHTML = alerts
+      .filter(a => !a.triggered)
+      .map(a => `
+        <div class="alert-item">
+          <div class="alert-info">
+            <b>${a.symbol}</b> ${a.direction} $${a.target_price.toFixed(2)}
+          </div>
+          <button onclick="deleteAlert(${a.id})">✕</button>
+        </div>
+      `).join('');
+  }
+
+  async function addAlert() {
+    const symbol       = document.getElementById('alert-symbol').value;
+    const direction    = document.getElementById('alert-direction').value;
+    const target_price = parseFloat(document.getElementById('alert-price').value);
+
+    if (!symbol)                      { showToast('Please select a stock', true); return; }
+    if (!target_price || target_price <= 0) { showToast('Please enter a valid price', true); return; }
+
+    const res = await fetch('/api/alerts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ symbol, direction, target_price })
+    });
+    if (res.ok) {
+      showToast(`Alert set for ${symbol}!`);
+      document.getElementById('alert-price').value = '';
+      await loadAlerts();
+    } else {
+      showToast('Error setting alert', true);
+    }
+  }
+
+  async function deleteAlert(id) {
+    await fetch(`/api/alerts/${id}`, { method: 'DELETE' });
+    await loadAlerts();
+  }
+
+  async function checkAlerts() {
+    const triggered = await fetch('/api/alerts/check').then(r => r.json());
+    const container = document.getElementById('triggered-alerts');
+    if (!triggered.length) { container.innerHTML = ''; return; }
+
+    container.innerHTML = triggered.map(a => `
+      <div class="alert-triggered">
+        🔔 <b>${a.symbol}</b> is ${a.direction} $${a.target_price.toFixed(2)}
+        — Current: <b>$${a.current_price.toFixed(2)}</b>
+      </div>
+    `).join('');
+
+    triggered.forEach(a => showToast(`🔔 ${a.symbol} hit your $${a.target_price} target!`));
+    await loadAlerts();
+  }
+
+  // ── HELPERS ────────────────────────────────────────────────────────────────
+  function showToast(msg, isError = false) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'toast show' + (isError ? ' error' : '');
+    setTimeout(() => t.className = 'toast', 3500);
+  }
+
+  init();
+</script>
+</body>
+</html>
