@@ -116,4 +116,4 @@ http://127.0.0.1:8080
 
 **Devon Boone**
 - GitHub: [@devonboone-dev](https://github.com/devonboone-dev)
-- LinkedIn: [linkedin.com/in/devonboone](https://www.linkedin.com/in/devon-boone-22415b107/)
+- LinkedIn: [linkedin.com/in/devon-boone-22415b107](https://www.linkedin.com/in/devon-boone-22415b107/)
