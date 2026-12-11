@@ -1,6 +1,6 @@
 # 📈 Stock Watchlist App
 
-A full-stack web application that lets you track stocks with live market data, real-time price updates, and a price alert system — built with Python, Flask, SQLite, and vanilla JavaScript.
+A full-stack web application that lets you track stocks with live market data, real-time price updates, and a price alert system — built with Python, Flask, PostgreSQL/SQLite, and vanilla JavaScript.
 
 ![Stock Watchlist App](https://img.shields.io/badge/Python-3.x-blue) ![Flask](https://img.shields.io/badge/Flask-3.x-lightgrey) ![SQLite](https://img.shields.io/badge/Database-SQLite-orange) ![Finnhub](https://img.shields.io/badge/API-Finnhub-green)
 
@@ -15,7 +15,7 @@ A full-stack web application that lets you track stocks with live market data, r
 - **Portfolio Summary** — At-a-glance view of gainers, losers, best and worst performers
 - **Price Alerts** — Set above/below price targets and get notified when triggered
 - **Auto Refresh** — Prices update automatically every 30 seconds
-- **Persistent Storage** — Watchlist and alerts saved to SQLite database across sessions
+- **Persistent Storage** — Watchlist and alerts saved to PostgreSQL in production, with SQLite for local development
 
 ---
 
@@ -24,10 +24,11 @@ A full-stack web application that lets you track stocks with live market data, r
 | Layer | Technology |
 |---|---|
 | Backend | Python, Flask |
-| Database | SQLite |
+| Database | PostgreSQL (production), SQLite (local) |
 | Frontend | HTML, CSS, JavaScript |
 | Live Data | Finnhub Financial API |
 | Security | python-dotenv (.env) |
+| Deployment | Render, Gunicorn |
 | Version Control | Git, GitHub |
 
 ---
@@ -36,8 +37,9 @@ A full-stack web application that lets you track stocks with live market data, r
 
 ```
 stock-watchlist/
-├── app.py               # Flask REST API backend (10 endpoints)
-├── watchlist.db         # SQLite database (auto-generated)
+├── app.py               # Flask REST API backend (9 endpoints)
+├── requirements.txt     # Python dependencies
+├── watchlist.db         # Local SQLite database (auto-generated, not committed)
 ├── .env                 # API key (not committed to GitHub)
 ├── .gitignore           # Excludes .env and database
 ├── README.md
@@ -59,7 +61,7 @@ cd stock-watchlist
 ### 2. Install Dependencies
 
 ```bash
-pip3 install flask requests python-dotenv
+pip3 install -r requirements.txt
 ```
 
 ### 3. Get a Free Finnhub API Key
@@ -87,6 +89,24 @@ python3 app.py
 http://127.0.0.1:8080
 ```
 
+With no `DATABASE_URL` set, the app stores data in a local `watchlist.db` SQLite file.
+
+---
+
+## ☁️ Deploying to Render
+
+Render's free web services have no persistent disk, so a SQLite file is wiped on every redeploy or restart. In production the app uses PostgreSQL instead: when the `DATABASE_URL` environment variable is set, it connects to Postgres and creates its tables automatically.
+
+1. Create a PostgreSQL database (Render Postgres, or a free external provider such as Neon or Supabase) and copy its connection URL.
+2. In the Render web service, set these environment variables:
+   - `FINNHUB_API_KEY` — your Finnhub key
+   - `DATABASE_URL` — the Postgres connection URL (use Render's **Internal Database URL** if the database is on Render)
+3. Set the commands:
+   - **Build command:** `pip install -r requirements.txt`
+   - **Start command:** `gunicorn app:app`
+
+Render supplies the port through the `PORT` variable, which Gunicorn picks up automatically.
+
 ---
 
 ## 🔌 API Endpoints
@@ -109,6 +129,7 @@ http://127.0.0.1:8080
 
 - API keys are stored in a `.env` file and never committed to GitHub
 - `.gitignore` excludes `.env`, `watchlist.db`, and `__pycache__`
+- The database connection URL is read from the `DATABASE_URL` environment variable, never hard-coded
 
 ---
 
